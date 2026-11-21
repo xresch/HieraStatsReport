@@ -707,7 +707,11 @@ public class HSRStatsEngine {
 		//--------------------------------------
 		// Check Has Data
 		if(groupedRecordsInterval.isEmpty()
-		&& customRecordStats.isEmpty()) { return; }
+		&& customRecordStats.isEmpty()) { 
+			// Send only logs to reporters
+			sendRecordsAndLogsToReporter(null);
+			return; 
+		}
 		
 		//-------------------------------
 		// First Report
@@ -1218,13 +1222,19 @@ public class HSRStatsEngine {
 	/***************************************************************************
 	 * Send the aggregated records to the Reporters.
 	 * 
+	 * @param aggregatedRecords if null, only log statements will be reported.
 	 ***************************************************************************/
 	private static void sendRecordsAndLogsToReporter(List<HSRRecordStats> aggregatedRecords){
 		
 		//-------------------------
 		// Create Unmodifiable lists
 		List<LogStatement> unmodifiableLogs = Collections.unmodifiableList(logsStatements);
-		List<HSRRecordStats> unmodifiableRecords = Collections.unmodifiableList(aggregatedRecords);
+		
+		List<HSRRecordStats> unmodifiableRecords = 
+				(aggregatedRecords != null) 
+					? Collections.unmodifiableList(aggregatedRecords)
+					: null
+					;
 		
 		//-------------------------
 		// Reset Logs
@@ -1232,8 +1242,6 @@ public class HSRStatsEngine {
 		
 		//-------------------------
 		// Send unmodifiable list to each Reporter
-		//CountDownLatch latch = new CountDownLatch(HSRConfig.getReporterList().size());
-		
 		reportingThreadsLatch = new CountDownLatch(HSRConfig.getReporterList().size());
 		
 		for (HSRReporter reporter : HSRConfig.getReporterList()){
@@ -1253,7 +1261,9 @@ public class HSRStatsEngine {
 							//-----------------------------
 							// Report Records
 							try {
-								reporter.reportRecords(unmodifiableRecords);
+								if(unmodifiableRecords != null) {
+									reporter.reportRecords(unmodifiableRecords);
+								}
 							}catch(Throwable t) {
 								logger.error("Error while reporting records: "+t.getMessage(), t);
 							}
